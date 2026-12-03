@@ -13,6 +13,9 @@
 //! Values follow `specials`' contract: domain errors and overflow are
 //! returned as NaN or ±∞, with no error flag.
 
+mod interpolation;
+mod optimization;
+
 use rustcall_julia_macros::julia;
 use xprec::Df64;
 

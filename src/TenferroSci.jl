@@ -1,12 +1,11 @@
 """
     TenferroSci
 
-Special functions from [tenferro-sci-rs](https://github.com/tensor4all/tenferro-sci-rs),
+Special functions, unconstrained optimization, and rational approximation from [tenferro-sci-rs](https://github.com/tensor4all/tenferro-sci-rs),
 called through [RustCall.jl](https://github.com/AtelierArith/RustCall.jl).
 
-The Rust half is `rust/tenferro_sci_ffi`, a thin `#[julia]` wrapper around the
-upstream `specials` crate. `specials` is generic over a `Real` scalar with two
-evaluation strategies:
+The Rust facade wraps the upstream `specials`, `minimize`, and `interpolate`
+crates. The special-function bindings offer two evaluation strategies:
 
 * `Float64` uses kernels ported from SciPy's xsf, so the results agree with
   `scipy.special` to within a few ulp.
@@ -44,7 +43,10 @@ are loaded.
 
 # Scope
 
-This release binds the gamma family of `specials`:
+`minimize` supports BFGS and L-BFGS. `aaa` fits barycentric rational
+approximations to real samples.
+
+The following special functions are available:
 
 `gamma`, `lgamma`, `gammasgn`, `rgamma`, `digamma`, `zeta`, `beta`, `lbeta`,
 `poch`, `lgam1p`, `binom`, `zetac`, `trigamma`, `digammainv`, `gen_harmonic`,
@@ -65,10 +67,12 @@ using RustCall
 
 export gamma, lgamma, gammasgn, rgamma, digamma, zeta, beta, lbeta, poch,
     lgam1p, binom, zetac, trigamma, digammainv, gen_harmonic, stirling2,
-    Float64x2
+    Float64x2, minimize, aaa
 
 include("df64.jl")
 include("functions.jl")
 include("multifloats.jl")
+include("optimization.jl")
+include("interpolation.jl")
 
 end # module TenferroSci

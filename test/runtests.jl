@@ -192,3 +192,38 @@ end
     @test isinf(gamma(Float64x2(0)))
     @test isnan(gamma(Float64x2(-1)))
 end
+
+@testset "Unconstrained minimization" begin
+    target = [1.0, -2.0]
+    fg(x) = (sum(abs2, x - target) / 2, x - target)
+    for method in (:bfgs, :lbfgs)
+        x0 = zeros(2)
+        result = minimize(fg, x0; method)
+        @test result.converged
+        @test result.termination == :GradTol
+        @test result.x ≈ target
+        @test result.value < 1e-12
+        @test maximum(abs, result.gradient) < 1e-6
+        @test result.evaluations > result.iterations
+        @test x0 == zeros(2)
+    end
+    @test_throws ArgumentError minimize(fg, zeros(2); method = :unknown)
+    @test_throws DimensionMismatch minimize(x -> (0.0, [0.0]), zeros(2))
+    @test minimize(fg, zeros(2)).converged
+end
+
+@testset "AAA rational approximation" begin
+    f(x) = 1 / (1 + 25x^2)
+    x = collect(range(-1.1, 0.9; length = 60))
+    fit = aaa(x, f.(x))
+    @test fit.converged
+    @test fit.max_error < 1e-11
+    @test fit(0.25) ≈ f(0.25)
+    points = [-0.75, 0.0, 0.25]
+    @test fit(points) ≈ f.(points)
+    @test isempty(fit(Float64[]))
+    @test !aaa(x, f.(x); max_terms = 1).converged
+    @test_throws DimensionMismatch aaa(x, [1.0])
+    @test_throws ArgumentError aaa(x, f.(x); max_terms = 0)
+    @test_throws ArgumentError aaa(Float64[], Float64[])
+end

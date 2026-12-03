@@ -10,8 +10,10 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-rustcall_julia_macros = "0.7.1"
+rustcall_julia_macros = "0.7.4"
 # Unpublished: pin the exact upstream commit so that the Julia package and the
 # reference tests in tenferro-sci-rs speak about the same code.
-specials = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "7691f7c9b79853fd7fe45f6d2e113aae36d73e64" }
+specials = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "0f0f5e01958ef577939a18de754aabe1a29a6c1c", features = ["xprec"] }
 xprec = "0.2.3"
+interpolate = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "0f0f5e01958ef577939a18de754aabe1a29a6c1c" }
+minimize = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "0f0f5e01958ef577939a18de754aabe1a29a6c1c" }
