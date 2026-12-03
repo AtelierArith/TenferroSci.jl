@@ -227,3 +227,17 @@ end
     @test_throws ArgumentError aaa(x, f.(x); max_terms = 0)
     @test_throws ArgumentError aaa(Float64[], Float64[])
 end
+
+module CrateImports
+using TenferroSci.Specials
+using TenferroSci.Minimize
+using TenferroSci.Interpolate
+end
+
+@testset "Crate-specific imports" begin
+    @test CrateImports.gamma === TenferroSci.gamma
+    @test CrateImports.Float64x2 === TenferroSci.Float64x2
+    @test TenferroSci.Specials.Df64 === TenferroSci.Df64
+    @test CrateImports.minimize === TenferroSci.minimize
+    @test CrateImports.aaa === TenferroSci.aaa
+end

@@ -39,15 +39,15 @@ const BINARY = (
 )
 
 for f in UNARY
-    @eval TenferroSci.$f(x::MF2) = MF2(TenferroSci.$f(Df64(x)))
+    @eval $f(x::MF2) = MF2($f(Df64(x)))
 end
 
 for f in BINARY
     @eval begin
-        TenferroSci.$f(a::MF2, b::MF2) = MF2(TenferroSci.$f(Df64(a), Df64(b)))
-        TenferroSci.$f(a::MF2, b::F64Input) = MF2(TenferroSci.$f(Df64(a), Float64(b)))
-        TenferroSci.$f(a::F64Input, b::MF2) = MF2(TenferroSci.$f(Float64(a), Df64(b)))
-        TenferroSci.$f(a::MF2, b::Df64) = MF2(TenferroSci.$f(Df64(a), b))
-        TenferroSci.$f(a::Df64, b::MF2) = MF2(TenferroSci.$f(a, Df64(b)))
+        $f(a::MF2, b::MF2) = MF2($f(Df64(a), Df64(b)))
+        $f(a::MF2, b::F64Input) = MF2($f(Df64(a), Float64(b)))
+        $f(a::F64Input, b::MF2) = MF2($f(Float64(a), Df64(b)))
+        $f(a::MF2, b::Df64) = MF2($f(Df64(a), b))
+        $f(a::Df64, b::MF2) = MF2($f(a, Df64(b)))
     end
 end

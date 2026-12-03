@@ -1,3 +1,10 @@
+module Interpolate
+
+using ..TenferroSci: Bindings
+import RustCall
+
+export aaa
+
 """
     aaa(x, y; rtol=eps(Float64)^0.75, max_terms=100, clean_up=true, clean_up_tol=1e-13)
 
@@ -36,3 +43,5 @@ function (fit::AaaApproximation)(x::AbstractVector{<:Real})
     Bindings.evaluate(fit.fit, collect(Float64, x), result)
     return result
 end
+
+end # module Interpolate
