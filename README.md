@@ -1,12 +1,11 @@
 # TenferroSci.jl
 
-Julia bindings for the special functions of
+Julia bindings for special functions, unconstrained optimization, and rational approximation from
 [tenferro-sci-rs](https://github.com/tensor4all/tenferro-sci-rs), called through
 [RustCall.jl](https://github.com/AtelierArith/RustCall.jl).
 
-The Rust side is [`specials`](https://github.com/tensor4all/tenferro-sci-rs/tree/main/crates/specials),
-the tenferro-free core of tenferro-sci-rs. It evaluates every function in two
-ways:
+Special functions come from [`specials`](https://github.com/tensor4all/tenferro-sci-rs/tree/main/crates/specials),
+which provides two evaluation paths for the supported functions:
 
 * `Float64` uses kernels ported from SciPy's xsf, so results agree with
   `scipy.special` to within a few ulp.
@@ -29,16 +28,38 @@ The other families re-exported by `specials` (`fermi_dirac`, `bose_einstein`,
 `debye`, `coulomb`, `whittaker`, …) are not bound yet. See
 [Roadmap](#Roadmap).
 
-The `specials` crate is not on crates.io, so the Rust crate pins the upstream
+The Rust facade pins `specials`, `minimize`, and `interpolate` to the same upstream
 commit in `rust/tenferro_sci_ffi/Cargo.toml`.
+
+## Optimization and interpolation
+
+```julia
+using TenferroSci
+
+fg(x) = (sum(abs2, x) / 2, x)
+result = minimize(fg, [2.0, -1.0]; method = :lbfgs)
+result.x           # minimizer estimate
+result.termination # upstream stopping reason
+
+x = range(-1.0, 1.0; length = 41)
+f(x) = inv(1 + 25x^2)
+fit = aaa(x, f.(x))
+fit(0.25)
+fit([-0.25, 0.0, 0.25])
+fit.converged
+```
+
+`minimize` takes a function returning the objective value and gradient. It
+supports `:bfgs` (default) and `:lbfgs` with the upstream SciPy-compatible
+defaults. `aaa` fits real samples and returns a callable approximation with
+convergence status and maximum residual. Both interfaces use Float64 arithmetic.
 
 ## Installation
 
 Julia 1.12 or later is required (RustCall.jl uses Julia's `@rust_crate`
-precompilation support). RustCall.jl 0.10.2 or later is required: it is the
-first release whose generated wrappers carry the Clippy allow that keeps
-`cargo clippy -D warnings` clean. A Rust toolchain is not required on `PATH`:
-RustCall.jl installs one through Julia artifacts when needed.
+precompilation support). RustCall.jl 0.10.7 or later is required. The Rust
+facade requires Rust 1.96 or later. RustCall.jl can provision a Rust toolchain
+through Julia artifacts when one is unavailable on `PATH`.
 
 ```julia
 using Pkg
