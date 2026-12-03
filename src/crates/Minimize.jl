@@ -1,3 +1,9 @@
+module Minimize
+
+using ..TenferroSci: Bindings
+
+export minimize
+
 """
     minimize(fg, x0; method=:bfgs)
 
@@ -46,3 +52,5 @@ function _minimum_result(state, x, termination)
         finalize(result)
     end
 end
+
+end # module Minimize

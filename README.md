@@ -31,10 +31,21 @@ The other families re-exported by `specials` (`fermi_dirac`, `bose_einstein`,
 The Rust facade pins `specials`, `minimize`, and `interpolate` to the same upstream
 commit in `rust/tenferro_sci_ffi/Cargo.toml`.
 
+## Julia modules
+
+| Julia import | Rust crate | API |
+| --- | --- | --- |
+| `using TenferroSci.Specials` | `specials` | Special functions and `Float64x2` |
+| `using TenferroSci.Minimize` | `minimize` | `minimize` with BFGS and L-BFGS |
+| `using TenferroSci.Interpolate` | `interpolate` | `aaa` rational approximation |
+
+The same functions are also available through `using TenferroSci`.
+
 ## Optimization and interpolation
 
 ```julia
-using TenferroSci
+using TenferroSci.Minimize
+using TenferroSci.Interpolate
 
 fg(x) = (sum(abs2, x) / 2, x)
 result = minimize(fg, [2.0, -1.0]; method = :lbfgs)

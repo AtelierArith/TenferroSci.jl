@@ -43,6 +43,9 @@ are loaded.
 
 # Scope
 
+Load individual crates' Julia APIs with `using TenferroSci.Specials`,
+`using TenferroSci.Minimize`, or `using TenferroSci.Interpolate`.
+
 `minimize` supports BFGS and L-BFGS. `aaa` fits barycentric rational
 approximations to real samples.
 
@@ -57,7 +60,6 @@ The other families re-exported by `specials` (`fermi_dirac`, `bose_einstein`,
 """
 module TenferroSci
 
-using MultiFloats: Float64x2
 using RustCall
 
 # The crate is scanned, built and bound while this package is precompiled.
@@ -65,14 +67,19 @@ using RustCall
 # are implementation detail, the public API is defined below.
 @rust_crate joinpath(@__DIR__, "..", "rust", "tenferro_sci_ffi") submodule = "Bindings"
 
+include("crates/Specials.jl")
+include("crates/Minimize.jl")
+include("crates/Interpolate.jl")
+
+using .Specials: gamma, lgamma, gammasgn, rgamma, digamma, zeta, beta, lbeta, poch,
+    lgam1p, binom, zetac, trigamma, digammainv, gen_harmonic, stirling2, Float64x2, Df64
+using .Minimize: minimize
+using .Interpolate: aaa, AaaApproximation
+
+public Specials, Minimize, Interpolate
+
 export gamma, lgamma, gammasgn, rgamma, digamma, zeta, beta, lbeta, poch,
     lgam1p, binom, zetac, trigamma, digammainv, gen_harmonic, stirling2,
     Float64x2, minimize, aaa
-
-include("df64.jl")
-include("functions.jl")
-include("multifloats.jl")
-include("optimization.jl")
-include("interpolation.jl")
 
 end # module TenferroSci
