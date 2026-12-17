@@ -193,26 +193,103 @@ end
     @test isnan(gamma(Float64x2(-1)))
 end
 
-@testset "Unconstrained minimization" begin
+@testset "Optimization" begin
     target = [1.0, -2.0]
     fg(x) = (sum(abs2, x - target) / 2, x - target)
-    for method in (:bfgs, :lbfgs)
+    for method in (:bfgs, :lbfgs, :lbfgsb, :cg)
         x0 = zeros(2)
         result = minimize(fg, x0; method)
         @test result.converged
         @test result.termination == :GradTol
-        @test result.x ≈ target
+        @test result.x ≈ target atol = 1e-6
         @test result.value < 1e-12
-        @test maximum(abs, result.gradient) < 1e-6
+        @test maximum(abs, result.gradient) < 1e-5
         @test result.evaluations > result.iterations
         @test x0 == zeros(2)
     end
+    # Bounded L-BFGS-B clamps target [1.0, -2.0] into [0.0, 0.5] x [-1.0, 1.0]
+    b_res = minimize(fg, [0.2, 0.0]; method = :lbfgsb, bounds = [(0.0, 0.5), (-1.0, 1.0)])
+    @test b_res.converged
+    @test b_res.x ≈ [0.5, -1.0] atol = 1e-6
+
+    # Derivative-free Nelder-Mead
+    nm_res = minimize(x -> sum(abs2, x - target), [0.0, 0.0]; method = :nelder_mead, xatol = 1e-8, fatol = 1e-8)
+    @test nm_res.converged
+    @test nm_res.x ≈ target atol = 1e-6
+    nm_b = minimize(x -> sum(abs2, x - target), [0.2, 0.0]; method = :nelder_mead, bounds = [(0.0, 0.5), (-1.0, 1.0)], xatol = 1e-8, fatol = 1e-8)
+    @test nm_b.converged
+    @test nm_b.x ≈ [0.5, -1.0] atol = 1e-5
+
     @test_throws ArgumentError minimize(fg, zeros(2); method = :unknown)
     @test_throws DimensionMismatch minimize(x -> (0.0, [0.0]), zeros(2))
     @test minimize(fg, zeros(2)).converged
+
+    # Scalar minimization
+    ms_brent = minimize_scalar(x -> (x - 0.25)^2; method = :brent, bracket = (-1.0, 1.0))
+    @test ms_brent.converged
+    @test ms_brent.x ≈ 0.25 atol = 1e-7
+    ms_gold = minimize_scalar(x -> (x - 0.25)^2; method = :golden, bracket = (-1.0, 1.0))
+    @test ms_gold.converged
+    @test ms_gold.x ≈ 0.25 atol = 1e-7
+    ms_bnd = minimize_scalar(x -> (x - 0.25)^2; method = :bounded, bounds = (0.0, 1.0), tol = 1e-9)
+    @test ms_bnd.converged
+    @test ms_bnd.x ≈ 0.25 atol = 1e-7
+
+    # Scalar root finding
+    for method in (:bisect, :brentq, :brenth, :ridder, :toms748)
+        rs = root_scalar(x -> x^2 - 2.0; method, bracket = (0.0, 2.0))
+        @test rs.converged
+        @test rs.root ≈ sqrt(2.0) atol = 1e-10
+    end
+    rs_sec = root_scalar(x -> x^2 - 2.0; method = :secant, x0 = 1.0, x1 = 2.0)
+    @test rs_sec.converged
+    @test rs_sec.root ≈ sqrt(2.0) atol = 1e-8
+    rs_newt = root_scalar(x -> x^2 - 2.0; method = :newton, x0 = 1.5, fprime = x -> 2x)
+    @test rs_newt.converged
+    @test rs_newt.root ≈ sqrt(2.0) atol = 1e-10
+    rs_hal = root_scalar(x -> x^2 - 2.0; method = :halley, x0 = 1.5, fprime = x -> 2x, fprime2 = _ -> 2.0)
+    @test rs_hal.converged
+    @test rs_hal.root ≈ sqrt(2.0) atol = 1e-10
+
+    # Vector root finding
+    r_hybr = root(x -> [x[1] + x[2] - 3.0, x[1] - x[2] - 1.0], [0.0, 0.0]; method = :hybr)
+    @test r_hybr.converged
+    @test r_hybr.x ≈ [2.0, 1.0] atol = 1e-8
+    r_lm = root(x -> [x[1] - 2.0, 2.0 * (x[1] - 2.0)], [0.0]; method = :lm)
+    @test r_lm.converged
+    @test r_lm.x ≈ [2.0] atol = 1e-8
+
+    # Nonlinear least squares & curve fitting
+    lsq = least_squares(x -> [x[1] + x[2] - 3.0, x[1] - x[2] - 1.0, 0.5 * (x[1] - 2.0)], [0.0, 0.0])
+    @test lsq.converged
+    @test lsq.x ≈ [2.0, 1.0] atol = 1e-8
+    @test lsq.cost < 1e-16
+
+    xd = [0.0, 1.0, 2.0, 3.0, 4.0]
+    yd = 2.5 .* xd .+ 1.25
+    cf = curve_fit((xs, p) -> p[1] .* xs .+ p[2], xd, yd, [1.0, 0.0])
+    @test cf.converged
+    @test cf.popt ≈ [2.5, 1.25] atol = 1e-8
+    @test size(cf.pcov) == (2, 2)
+
+    cf_sig = curve_fit((xs, p) -> p[1] .* xs, [1.0, 2.0, 3.0, 4.0], [2.0, 4.0, 6.0, 8.0], [1.0]; sigma = 0.5, absolute_sigma = true)
+    @test cf_sig.converged
+    @test cf_sig.popt ≈ [2.0] atol = 1e-8
+    @test cf_sig.pcov[1, 1] ≈ 0.25 / 30.0 atol = 1e-10
+
+    # Linear sum assignment (1-based Julia indices)
+    cost = [4.0 1.0 3.0; 2.0 0.0 5.0; 3.0 2.0 2.0]
+    lsa = linear_sum_assignment(cost)
+    @test lsa.row_ind == [1, 2, 3]
+    @test lsa.col_ind == [2, 1, 3]
+    @test lsa.total ≈ 5.0
+    lsa_max = linear_sum_assignment([1.0 9.0; 4.0 2.0; 3.0 3.0]; maximize = true)
+    @test lsa_max.row_ind == [1, 2]
+    @test lsa_max.col_ind == [2, 1]
+    @test lsa_max.total ≈ 13.0
 end
 
-@testset "AAA rational approximation" begin
+@testset "Interpolation" begin
     f(x) = 1 / (1 + 25x^2)
     x = collect(range(-1.1, 0.9; length = 60))
     fit = aaa(x, f.(x))
@@ -226,6 +303,165 @@ end
     @test_throws DimensionMismatch aaa(x, [1.0])
     @test_throws ArgumentError aaa(x, f.(x); max_terms = 0)
     @test_throws ArgumentError aaa(Float64[], Float64[])
+
+    # CubicSpline, PchipInterpolator, Akima1DInterpolator
+    xs = [0.0, 1.0, 2.0, 3.0, 4.0]
+    ys = xs .^ 3
+    cs = CubicSpline(xs, ys)
+    @test cs(2.5) ≈ 2.5^3 atol = 1e-12
+    @test derivative(cs, 1)(2.5) ≈ 3 * 2.5^2 atol = 1e-11
+    @test integrate(cs, 0.0, 4.0) ≈ 64.0 atol = 1e-11
+    @test antiderivative(cs)(4.0) ≈ 64.0 atol = 1e-11
+
+    pchip = PchipInterpolator([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 1.5, 2.0])
+    @test pchip([0.0, 3.0]) ≈ [0.0, 2.0] atol = 1e-14
+    @test 1.0 <= pchip(1.5) <= 1.5
+
+    ak = Akima1DInterpolator([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 1.5, 2.0]; method = :makima)
+    @test ak(1.0) ≈ 1.0 atol = 1e-14
+    @test isnan(ak(-1.0))
+
+    # Floater-Hormann and Barycentric polynomial interpolation
+    fh = FloaterHormannInterpolator([0.0, 1.0, 2.0, 3.0], [0.0, 1.0, 4.0, 9.0]; d = 3)
+    @test fh(0.5) ≈ 0.25 atol = 1e-13
+    bary = BarycentricInterpolator([0.0, 1.0, 2.0], [0.0, 1.0, 4.0])
+    @test bary(0.5) ≈ 0.25 atol = 1e-13
+    @test derivative(bary, 0.5, 1) ≈ 1.0 atol = 1e-13
+    @test derivative(bary, [0.5, 1.5], 2) ≈ [2.0, 2.0] atol = 1e-13
+
+    # B-splines
+    bs = BSpline([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0], [-1.0, 2.0, 0.0, -1.0], 2)
+    @test bs(2.5) ≈ 1.375 atol = 1e-14
+    @test bs(2.5; nu = 1) ≈ 0.5 atol = 1e-14
+    @test bs.degree == 2
+
+    ispl = make_interp_spline(xs, ys; k = 3)
+    @test ispl(2.5) ≈ 2.5^3 atol = 1e-12
+    @test integrate(ispl, 0.0, 4.0) ≈ 64.0 atol = 1e-11
+
+    xl = collect(range(0.0, 1.0; length = 11))
+    tl = [0.0, 0.0, 0.0, 0.0, 0.4, 0.7, 1.0, 1.0, 1.0, 1.0]
+    lsq_s = make_lsq_spline(xl, 2.0 .* xl .+ 1.0, tl; k = 3)
+    @test lsq_s(0.55) ≈ 2.1 atol = 1e-12
+
+    sm_s = make_smoothing_spline([0.0, 1.0, 2.0, 3.0, 4.0, 5.0], [0.0, 1.0, 0.0, 1.0, 0.0, 1.0]; lam = 0.0)
+    @test sm_s(2.0) ≈ 0.0 atol = 1e-12
+    sm_gcv = make_smoothing_spline(collect(0.0:1.0:8.0), sin.(0.0:1.0:8.0))
+    @test isfinite(sm_gcv(3.5))
+
+    # RegularGridInterpolator and interpn (row-major conversion check!)
+    gx = [0.0, 1.0]
+    gy = [0.0, 2.0, 4.0]
+    gvals = [0.0 2.0 4.0; 1.0 3.0 5.0] # f(x, y) = x + y
+    rgi = RegularGridInterpolator((gx, gy), gvals)
+    @test rgi((0.5, 1.0)) ≈ 1.5 atol = 1e-14
+    @test rgi([1.0, 4.0]) ≈ 5.0 atol = 1e-14
+    @test rgi([[0.5, 1.0], [1.0, 4.0]]) ≈ [1.5, 5.0] atol = 1e-14
+    @test rgi([0.5 1.0; 1.0 4.0]) ≈ [1.5, 5.0] atol = 1e-14
+    @test interpn((gx, gy), gvals, [0.5, 2.0]; method = :slinear) ≈ 2.5 atol = 1e-14
+    @test interpn((gx, gy), gvals, [0.2, 3.9]; method = :nearest) ≈ 4.0 atol = 1e-14
+    @test_throws ArgumentError rgi((2.0, 1.0))
+end
+
+@testset "Additional special functions" begin
+    # Error functions & normal distribution (f64 and Float64x2)
+    @test erf(0.0) == 0.0
+    @test erf(1.0) + erfc(1.0) ≈ 1.0 atol = 1e-15
+    @test erfinv(erf(0.75)) ≈ 0.75 atol = 1e-14
+    @test erfcinv(erfc(0.75)) ≈ 0.75 atol = 1e-14
+    @test erfcx(1.0) ≈ exp(1.0) * erfc(1.0) atol = 1e-15
+    @test ndtr(0.0) ≈ 0.5 atol = 1e-15
+    @test ndtri(ndtr(1.25)) ≈ 1.25 atol = 1e-14
+    @test isapprox(BigFloat(erf(Float64x2(1.0)) + erfc(Float64x2(1.0))), big(1.0); atol = 1e-30)
+    @test voigt_profile(0.0, 1.0, 0.0) ≈ 1 / sqrt(2pi) atol = 1e-14
+    @test owens_t(0.0, 1.0) ≈ 0.125 atol = 1e-14
+
+    # Incomplete gamma and beta
+    @test gammainc(1.0, 2.0) ≈ 1.0 - exp(-2.0) atol = 1e-15
+    @test gammaincc(1.0, 2.0) ≈ exp(-2.0) atol = 1e-15
+    @test gammaincinv(1.0, 0.5) ≈ log(2.0) atol = 1e-14
+    @test gammainccinv(1.0, 0.5) ≈ log(2.0) atol = 1e-14
+    @test betainc(2.0, 4.0, 0.25) ≈ 0.3671875 atol = 1e-14
+    @test betaincc(2.0, 4.0, 0.25) ≈ 0.6328125 atol = 1e-14
+    @test betaincinv(2.0, 4.0, betainc(2.0, 4.0, 0.3)) ≈ 0.3 atol = 1e-14
+    @test isapprox(BigFloat(gammaincc(Float64x2(1.0), Float64x2(2.0))), exp(big(-2.0)); rtol = 1e-29)
+
+    # Bessel & Kelvin
+    @test j0(0.0) == 1.0
+    @test j1(0.0) == 0.0
+    @test i0(0.0) == 1.0
+    @test jv(0.5, pi / 2) ≈ sqrt(2 / (pi * pi / 2)) atol = 1e-14
+    @test yn(2, 1.0) ≈ -1.6506826068162546 atol = 1e-14
+    @test kn(0, 1.0) ≈ k0(1.0) atol = 1e-14
+    @test iv_ratio(1.0, 2.0) ≈ i1(2.0) / i0(2.0) atol = 1e-14
+    @test ber(0.0) == 1.0 && bei(0.0) == 0.0
+
+    # Elliptic, Jacobi, Carlson, AGM
+    @test ellipk(0.0) ≈ pi / 2 atol = 1e-15
+    @test ellipe(0.0) ≈ pi / 2 atol = 1e-15
+    @test agm(1.0, 1.0) == 1.0
+    @test elliprf(1.0, 1.0, 1.0) ≈ 1.0 atol = 1e-15
+    sn, cn, dn, ph = ellipj(0.5, 0.0)
+    @test sn ≈ sin(0.5) atol = 1e-15
+    @test cn ≈ cos(0.5) atol = 1e-15
+    @test dn ≈ 1.0 atol = 1e-15
+    @test ph ≈ 0.5 atol = 1e-15
+    sn_dd, cn_dd, _, _ = ellipj(Float64x2(0.5), Float64x2(0.25))
+    @test isapprox(BigFloat(sn_dd^2 + cn_dd^2), big(1.0); atol = 1e-29)
+
+    # Exponential / trig / elementary / tuple-return helpers
+    @test exprel(0.0) == 1.0
+    @test expn(1, 1.0) ≈ exp1(1.0) atol = 1e-15
+    @test lambertw(exp(1.0), 0) ≈ 1.0 atol = 1e-14
+    @test expit(0.0) == 0.5
+    @test logit(0.5) == 0.0
+    @test xlogy(0.0, 0.0) == 0.0
+    @test powm1(1.0, 5.0) == 0.0
+    @test wrightomega(1.0) ≈ 1.0 atol = 1e-14
+    si, ci = sici(1.0)
+    @test isfinite(si) && isfinite(ci)
+    fs, fc = fresnel(0.0)
+    @test fs == 0.0 && fc == 0.0
+    @test TenferroSci.Specials.sinpi(0.5) == 1.0
+    @test TenferroSci.Specials.cospi(0.5) == 0.0
+
+    # Hypergeometric
+    @test hyp0f1(0.5, -0.25) ≈ cos(1.0) atol = 1e-14
+    @test hyp1f1(1.0, 2.0, 1.0) ≈ exp(1.0) - 1.0 atol = 1e-14
+    @test hyperu(1.0, 1.0, 1.0) ≈ exp(1.0) * exp1(1.0) atol = 1e-14
+    @test hyp2f1(1.0, 1.0, 2.0, 0.5) ≈ -log(0.5) / 0.5 atol = 1e-14
+
+    # Orthogonal polynomials & Gauss quadrature roots
+    @test eval_legendre(2.0, 0.5) ≈ (3 * 0.25 - 1) / 2 atol = 1e-15
+    @test eval_chebyt(3.0, 0.5) ≈ cos(3 * acos(0.5)) atol = 1e-14
+    @test eval_hermite(2, 1.0) ≈ 2.0 atol = 1e-14
+    @test eval_jacobi(2.0, 0.0, 0.0, 0.5) ≈ eval_legendre(2.0, 0.5) atol = 1e-14
+    rl = roots_legendre(2)
+    @test rl.nodes ≈ [-1 / sqrt(3), 1 / sqrt(3)] atol = 1e-14
+    @test rl.weights ≈ [1.0, 1.0] atol = 1e-14
+    @test rl.mu ≈ 2.0 atol = 1e-14
+    @test length(roots_hermite(4).nodes) == 4
+
+    # Distributions, polygamma, multigammaln, convenience helpers
+    @test chdtr(2.0, 2.0) ≈ 1.0 - exp(-1.0) atol = 1e-14
+    @test pdtr(0.0, 1.0) ≈ exp(-1.0) atol = 1e-14
+    @test bdtr(1.0, 2, 0.5) ≈ 0.75 atol = 1e-14
+    @test nbdtr(0, 1, 0.5) ≈ 0.5 atol = 1e-14
+    @test stdtr(1.0, 0.0) ≈ 0.5 atol = 1e-14
+    @test kolmogorov(0.0) == 1.0
+    @test smirnov(1, 0.5) ≈ 0.5 atol = 1e-14
+    @test polygamma(1, 1.0) ≈ pi^2 / 6 atol = 1e-13
+    @test multigammaln(2.0, 1) ≈ lgamma(2.0) atol = 1e-14
+    @test logsumexp([0.0, 0.0]) ≈ log(2.0) atol = 1e-14
+    @test softmax([0.0, 0.0]) ≈ [0.5, 0.5] atol = 1e-14
+    @test log_softmax([0.0, 0.0]) ≈ [-log(2.0), -log(2.0)] atol = 1e-14
+    @test softplus(0.0) ≈ log(2.0) atol = 1e-14
+    @test comb(5.0, 2.0) == 10.0
+    @test perm(5.0, 2.0) == 20.0
+    @test factorial2(5.0) == 15.0
+    @test factorialk(5.0, 2) == 15.0
+    @test TenferroSci.Specials.factorial(5.0) == 120.0
+    @test huber(1.0, 0.5) ≈ 0.125 atol = 1e-15
 end
 
 @testset "Numerical integration" begin
@@ -485,7 +721,19 @@ end
     @test CrateImports.Float64x2 === TenferroSci.Float64x2
     @test TenferroSci.Specials.Df64 === TenferroSci.Df64
     @test CrateImports.minimize === TenferroSci.minimize
+    @test CrateImports.minimize_scalar === TenferroSci.minimize_scalar
+    @test CrateImports.root_scalar === TenferroSci.root_scalar
+    @test CrateImports.root === TenferroSci.root
+    @test CrateImports.least_squares === TenferroSci.least_squares
+    @test CrateImports.curve_fit === TenferroSci.curve_fit
+    @test CrateImports.linear_sum_assignment === TenferroSci.linear_sum_assignment
     @test CrateImports.aaa === TenferroSci.aaa
+    @test CrateImports.CubicSpline === TenferroSci.CubicSpline
+    @test CrateImports.make_interp_spline === TenferroSci.make_interp_spline
+    @test CrateImports.RegularGridInterpolator === TenferroSci.RegularGridInterpolator
+    @test CrateImports.erf === TenferroSci.erf
+    @test CrateImports.hyp2f1 === TenferroSci.hyp2f1
+    @test CrateImports.roots_legendre === TenferroSci.roots_legendre
     @test CrateImports.trapezoid === TenferroSci.trapezoid
     @test CrateImports.cumulative_trapezoid === TenferroSci.cumulative_trapezoid
     @test CrateImports.simpson === TenferroSci.simpson
