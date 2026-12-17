@@ -19,6 +19,7 @@ mod integration;
 mod interpolation;
 mod krylov;
 mod optimization;
+mod specials;
 
 use rustcall_julia_macros::julia;
 use xprec::Df64;
@@ -35,7 +36,7 @@ pub struct Dd {
 }
 
 impl Dd {
-    fn from_df64(x: Df64) -> Self {
+    pub(crate) fn from_df64(x: Df64) -> Self {
         Dd {
             hi: x.hi(),
             lo: x.lo(),
@@ -45,7 +46,7 @@ impl Dd {
 
 /// Rebuild a `Df64` from the pair Julia passed, following `tsci_specials::Real`
 /// (`from_dd`): non-finite values have no low word to keep.
-fn df64(hi: f64, lo: f64) -> Df64 {
+pub(crate) fn df64(hi: f64, lo: f64) -> Df64 {
     if hi.is_finite() {
         Df64::new_full(hi, lo)
     } else {
