@@ -1,4 +1,4 @@
-module Minimize
+module Optimize
 
 using ..TenferroSci: Bindings
 
@@ -53,4 +53,4 @@ function _minimum_result(state, x, termination)
     end
 end
 
-end # module Minimize
+end # module Optimize

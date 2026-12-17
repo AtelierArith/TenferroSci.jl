@@ -1,11 +1,14 @@
 """
     TenferroSci
 
-Special functions, unconstrained optimization, and rational approximation from [tenferro-sci-rs](https://github.com/tensor4all/tenferro-sci-rs),
+Special functions, unconstrained optimization, rational approximation,
+numerical integration, and Krylov solvers from
+[tenferro-sci-rs](https://github.com/tensor4all/tenferro-sci-rs),
 called through [RustCall.jl](https://github.com/AtelierArith/RustCall.jl).
 
-The Rust facade wraps the upstream `specials`, `minimize`, and `interpolate`
-crates. The special-function bindings offer two evaluation strategies:
+The Rust facade wraps the upstream `tsci-specials`, `tsci-optimize`,
+`tsci-interpolate`, `tsci-integrate`, and `tenferro-krylov` crates. The
+special-function bindings offer two evaluation strategies:
 
 * `Float64` uses kernels ported from SciPy's xsf, so the results agree with
   `scipy.special` to within a few ulp.
@@ -44,10 +47,15 @@ are loaded.
 # Scope
 
 Load individual crates' Julia APIs with `using TenferroSci.Specials`,
-`using TenferroSci.Minimize`, or `using TenferroSci.Interpolate`.
+`using TenferroSci.Optimize`, `using TenferroSci.Interpolate`,
+`using TenferroSci.Integrate`, or `using TenferroSci.TenferroKrylov`.
 
 `minimize` supports BFGS and L-BFGS. `aaa` fits barycentric rational
-approximations to real samples.
+approximations to real samples. `TenferroSci.Integrate` exposes `trapezoid`,
+`cumulative_trapezoid`, `simpson`, `cumulative_simpson`, `romb`, `quad`,
+`fixed_quad`, `kronrod`, `newton_cotes`, `tanhsinh`, and `nsum`.
+`TenferroSci.TenferroKrylov` exposes `eigsolve` (Lanczos) and `linsolve`
+(CG and restarted GMRES) for real and complex arrays.
 
 The following special functions are available:
 
@@ -55,8 +63,8 @@ The following special functions are available:
 `poch`, `lgam1p`, `binom`, `zetac`, `trigamma`, `digammainv`, `gen_harmonic`,
 `stirling2`.
 
-The other families re-exported by `specials` (`fermi_dirac`, `bose_einstein`,
-`debye`, `coulomb`, …) are not bound yet.
+The other families in `tsci-specials` (`erf`, Bessel, elliptic, orthogonal
+polynomials, `fermi_dirac`, `bose_einstein`, …) are not bound yet.
 """
 module TenferroSci
 
@@ -68,18 +76,26 @@ using RustCall
 @rust_crate joinpath(@__DIR__, "..", "rust", "tenferro_sci_ffi") submodule = "Bindings"
 
 include("crates/Specials.jl")
-include("crates/Minimize.jl")
+include("crates/Optimize.jl")
 include("crates/Interpolate.jl")
+include("crates/Integrate.jl")
+include("crates/TenferroKrylov.jl")
 
 using .Specials: gamma, lgamma, gammasgn, rgamma, digamma, zeta, beta, lbeta, poch,
     lgam1p, binom, zetac, trigamma, digammainv, gen_harmonic, stirling2, Float64x2, Df64
-using .Minimize: minimize
+using .Optimize: minimize
 using .Interpolate: aaa, AaaApproximation
+using .Integrate: trapezoid, cumulative_trapezoid, simpson, cumulative_simpson, romb,
+    quad, fixed_quad, kronrod, newton_cotes, tanhsinh, nsum
+using .TenferroKrylov: eigsolve, linsolve
 
-public Specials, Minimize, Interpolate
+public Specials, Optimize, Interpolate, Integrate, TenferroKrylov
 
 export gamma, lgamma, gammasgn, rgamma, digamma, zeta, beta, lbeta, poch,
     lgam1p, binom, zetac, trigamma, digammainv, gen_harmonic, stirling2,
-    Float64x2, minimize, aaa
+    Float64x2, minimize, aaa,
+    trapezoid, cumulative_trapezoid, simpson, cumulative_simpson, romb,
+    quad, fixed_quad, kronrod, newton_cotes, tanhsinh, nsum,
+    eigsolve, linsolve
 
 end # module TenferroSci

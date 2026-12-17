@@ -1,10 +1,11 @@
 # TenferroSci.jl
 
-Julia bindings for special functions, unconstrained optimization, and rational approximation from
+Julia bindings for special functions, unconstrained optimization, rational
+approximation, numerical integration, and Krylov solvers from
 [tenferro-sci-rs](https://github.com/tensor4all/tenferro-sci-rs), called through
 [RustCall.jl](https://github.com/AtelierArith/RustCall.jl).
 
-Special functions come from [`specials`](https://github.com/tensor4all/tenferro-sci-rs/tree/main/crates/specials),
+Special functions come from [`tsci-specials`](https://github.com/tensor4all/tenferro-sci-rs/tree/main/crates/tsci-specials),
 which provides two evaluation paths for the supported functions:
 
 * `Float64` uses kernels ported from SciPy's xsf, so results agree with
@@ -18,34 +19,39 @@ This package exposes both paths with the same names as `scipy.special`.
 
 ## Status
 
-The gamma family of `specials` is bound:
+The gamma family of `tsci-specials` is bound:
 
 `gamma`, `lgamma`, `gammasgn`, `rgamma`, `digamma`, `zeta`, `beta`, `lbeta`,
 `poch`, `lgam1p`, `binom`, `zetac`, `trigamma`, `digammainv`, `gen_harmonic`,
 `stirling2`.
 
-The other families re-exported by `specials` (`fermi_dirac`, `bose_einstein`,
-`debye`, `coulomb`, `whittaker`, …) are not bound yet. See
-[Roadmap](#Roadmap).
+The other families in `tsci-specials` (`erf`, Bessel, elliptic, orthogonal
+polynomials, `fermi_dirac`, `bose_einstein`, `debye`, `coulomb`, `whittaker`, …)
+are not bound yet. See [Roadmap](#Roadmap).
 
-The Rust facade pins `specials`, `minimize`, and `interpolate` to the same upstream
-commit in `rust/tenferro_sci_ffi/Cargo.toml`.
+The Rust facade pins `tsci-specials`, `tsci-optimize`, `tsci-interpolate`,
+`tsci-integrate`, and `tenferro-krylov` to the same upstream commit in
+`rust/tenferro_sci_ffi/Cargo.toml`.
 
 ## Julia modules
 
 | Julia import | Rust crate | API |
 | --- | --- | --- |
-| `using TenferroSci.Specials` | `specials` | Special functions and `Float64x2` |
-| `using TenferroSci.Minimize` | `minimize` | `minimize` with BFGS and L-BFGS |
-| `using TenferroSci.Interpolate` | `interpolate` | `aaa` rational approximation |
+| `using TenferroSci.Specials` | `tsci-specials` | Special functions and `Float64x2` |
+| `using TenferroSci.Optimize` | `tsci-optimize` | `minimize` with BFGS and L-BFGS |
+| `using TenferroSci.Interpolate` | `tsci-interpolate` | `aaa` rational approximation |
+| `using TenferroSci.Integrate` | `tsci-integrate` | `trapezoid`, `cumulative_trapezoid`, `simpson`, `cumulative_simpson`, `romb`, `quad`, `fixed_quad`, `kronrod`, `newton_cotes`, `tanhsinh`, `nsum` |
+| `using TenferroSci.TenferroKrylov` | `tenferro-krylov` | `eigsolve` (Lanczos) and `linsolve` (CG, GMRES) |
 
 The same functions are also available through `using TenferroSci`.
 
-## Optimization and interpolation
+## Optimization, interpolation, integration, and Krylov solvers
 
 ```julia
-using TenferroSci.Minimize
+using TenferroSci.Optimize
 using TenferroSci.Interpolate
+using TenferroSci.Integrate
+using TenferroSci.TenferroKrylov
 
 fg(x) = (sum(abs2, x) / 2, x)
 result = minimize(fg, [2.0, -1.0]; method = :lbfgs)
@@ -58,12 +64,33 @@ fit = aaa(x, f.(x))
 fit(0.25)
 fit([-0.25, 0.0, 0.25])
 fit.converged
+
+q = quad(sin, 0.0, pi)
+q.value            # ≈ 2.0
+ts = tanhsinh(x -> exp(-x^2), -Inf, Inf)
+ts.integral        # ≈ sqrt(pi)
+s = nsum(k -> inv(k^2), 1.0, Inf)
+s.sum              # ≈ pi^2 / 6
+
+A = [2.0 -1.0 0.0; -1.0 2.0 -1.0; 0.0 -1.0 2.0]
+eig = eigsolve(A, [1.0, 1.0, 0.5], 2, :SA)
+eig.values         # ≈ [2 - sqrt(2), 2.0]
+sol = linsolve(A, [1.0, 0.0, 1.0]; method = :cg)
+sol.x              # ≈ [1.0, 1.0, 1.0]
 ```
 
 `minimize` takes a function returning the objective value and gradient. It
 supports `:bfgs` (default) and `:lbfgs` with the upstream SciPy-compatible
 defaults. `aaa` fits real samples and returns a callable approximation with
-convergence status and maximum residual. Both interfaces use Float64 arithmetic.
+convergence status and maximum residual. `TenferroSci.Integrate` provides
+sampled-data integration (`trapezoid`, `cumulative_trapezoid`, `simpson`,
+`cumulative_simpson`, `romb`), Gauss-Kronrod and Newton-Cotes rules
+(`kronrod`, `newton_cotes`), fixed-order and QUADPACK adaptive quadrature
+(`fixed_quad`, `quad`), double-exponential quadrature (`tanhsinh`), and
+series summation (`nsum`). `TenferroSci.TenferroKrylov` provides thick-restart
+Lanczos (`eigsolve`) and CG / restarted GMRES (`linsolve`) over `Float64` and
+`ComplexF64` arrays of arbitrary rank, accepting either a matrix or a linear-map
+callable.
 
 ## Installation
 
@@ -184,10 +211,10 @@ Julia: TenferroSci.gamma(x)
 Rust:  rust/tenferro_sci_ffi/src/lib.rs   (#[julia] wrappers, concrete types)
         │
         ▼
-       specials::gamma::<f64>  or  specials::gamma::<xprec::Df64>
+       tsci_specials::gamma::<f64>  or  tsci_specials::gamma::<xprec::Df64>
 ```
 
-`specials` is generic over `Real`, but `#[julia]` cannot bind a generic Rust
+`tsci-specials` is generic over `Real`, but `#[julia]` cannot bind a generic Rust
 function: an `extern "C"` entry point needs concrete types. The wrapper crate
 therefore instantiates each function twice, once for `f64` and once for
 `xprec::Df64`.
@@ -216,7 +243,7 @@ conversion, and the `Df64` constructor.
 
 These tests cover the FFI boundary (argument order, `hi`/`lo` packing, return
 values). The algorithms themselves are validated upstream in tenferro-sci-rs
-against SciPy's xsref tables and mpmath; see the `specials` crate documentation.
+against SciPy's xsref tables and mpmath; see the `tsci-specials` crate documentation.
 
 Rust side:
 
@@ -229,20 +256,22 @@ cargo build --release
 
 ## Roadmap
 
-* Bind the remaining `specials` families re-exported from
-  `few_special_functions` (Fermi–Dirac, Bose–Einstein, Debye, Coulomb,
-  Whittaker, Marcum Q, …).
-* Follow upstream as it adds error functions, Bessel functions, incomplete
-  gamma/beta, elliptic integrals and the rest of the SciPy special-function
-  set.
+* Bind the remaining `tsci-specials` families (error functions, Bessel
+  functions, incomplete gamma/beta, elliptic integrals, orthogonal polynomials,
+  distributions, hypergeometric functions, and the families re-exported from
+  `few_special_functions`).
+* Bind the remaining `tsci-optimize` and `tsci-interpolate` routines (`lbfgsb`,
+  `cg`, `nelder_mead`, `root`, `least_squares`, `curve_fit`, splines, grid
+  interpolation, …).
 * Support `Float64x3`/`Float64x4` natively. The Rust algorithms truncate at the
   scalar type's epsilon, so this needs a three- or four-limb Rust type
-  implementing `specials::Real`; until then, round to `Float64x2` explicitly.
-* Once tenferro-sci-rs publishes `tenferro-krylov`, `tenferro-optimize` and the
-  other crates, bind them the same way.
+  implementing `tsci_specials::Real`; until then, round to `Float64x2` explicitly.
+* Once tenferro-sci-rs adds `tenferro-optimize`, `tenferro-special`,
+  `tenferro-integrate`, `tenferro-interpolate`, and the other crates, bind them
+  the same way.
 
 ## License
 
 The Julia package and the FFI crate are MIT OR Apache-2.0. The ported code in
-`specials` keeps its upstream licenses (xsf/Cephes BSD-3-Clause, BSL-1.0, MIT);
+`tsci-specials` keeps its upstream licenses (xsf/Cephes BSD-3-Clause, BSL-1.0, MIT);
 see the upstream crate.

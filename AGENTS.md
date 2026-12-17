@@ -3,14 +3,18 @@
 ## Julia modules
 
 Give each Rust crate that TenferroSci.jl exposes its own Julia submodule.
-Derive the submodule name from the actual Cargo package name in PascalCase
-(for example, `minimize` maps to `Minimize`).
+Derive the submodule name from the actual Cargo package name in PascalCase,
+dropping a leading `tsci-` prefix for `tsci-*` core crates (for example,
+`tsci-optimize` maps to `Optimize`, `tsci-integrate` maps to `Integrate`, and
+`tenferro-krylov` maps to `TenferroKrylov`).
 
 | Rust crate | Julia submodule | Example |
 | --- | --- | --- |
-| `specials` | `TenferroSci.Specials` | `using TenferroSci.Specials: gamma` |
-| `minimize` | `TenferroSci.Minimize` | `using TenferroSci.Minimize: minimize` |
-| `interpolate` | `TenferroSci.Interpolate` | `using TenferroSci.Interpolate: aaa` |
+| `tsci-specials` | `TenferroSci.Specials` | `using TenferroSci.Specials: gamma` |
+| `tsci-optimize` | `TenferroSci.Optimize` | `using TenferroSci.Optimize: minimize` |
+| `tsci-interpolate` | `TenferroSci.Interpolate` | `using TenferroSci.Interpolate: aaa` |
+| `tsci-integrate` | `TenferroSci.Integrate` | `using TenferroSci.Integrate: quad` |
+| `tenferro-krylov` | `TenferroSci.TenferroKrylov` | `using TenferroSci.TenferroKrylov: eigsolve` |
 
 Place each submodule's entry file at `src/crates/<Submodule>.jl`. If its
 implementation spans multiple files, keep the supporting files in

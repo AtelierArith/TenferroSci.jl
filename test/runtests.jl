@@ -228,16 +228,275 @@ end
     @test_throws ArgumentError aaa(Float64[], Float64[])
 end
 
+@testset "Numerical integration" begin
+    @testset "sampled data" begin
+        x = [0.0, 0.5, 1.0, 1.5, 2.0]
+        y = x .^ 2
+
+        @test trapezoid(y; dx = 0.5) ≈ 2.75 atol = 1e-14
+        @test trapezoid(y; x) ≈ 2.75 atol = 1e-14
+        @test trapezoid([1.0, 2.0, 3.0]; x = [4.0, 6.0, 8.0]) ≈ 8.0 atol = 1e-14
+        @test trapezoid([5.0]) == 0.0
+        @test_throws DimensionMismatch trapezoid(y; x = [0.0, 1.0])
+
+        ct_noinit = cumulative_trapezoid(y; x)
+        @test length(ct_noinit) == length(y) - 1
+        @test ct_noinit[end] ≈ 2.75 atol = 1e-14
+        ct_init = cumulative_trapezoid([-2.0, -1.0, 0.0, 1.0, 2.0]; x = [-2.0, -1.0, 0.0, 1.0, 2.0], initial = 0.0)
+        @test ct_init == [0.0, -1.5, -2.0, -1.5, 0.0]
+        @test_throws ArgumentError cumulative_trapezoid(Float64[])
+        @test_throws ArgumentError cumulative_trapezoid(y; initial = 1.0)
+        @test_throws DimensionMismatch cumulative_trapezoid(y; x = [0.0])
+
+        @test simpson(y; dx = 0.5) ≈ 8 / 3 atol = 1e-14
+        @test simpson(y; x) ≈ 8 / 3 atol = 1e-14
+        xe = [1.0, 2.0, 4.0, 8.0]
+        @test simpson(xe .^ 2; x = xe) ≈ 511 / 3 atol = 1e-13
+        @test simpson([42.0]) == 0.0
+        @test simpson([1.0, 3.0]; dx = 2.0) ≈ 4.0 atol = 1e-14
+        @test_throws ArgumentError simpson(Float64[])
+        @test_throws DimensionMismatch simpson(y; x = [0.0])
+
+        cs = cumulative_simpson([0.0, 1.0, 4.0, 9.0]; x = [0.0, 1.0, 2.0, 3.0], initial = 0.0)
+        @test length(cs) == 4
+        @test cs[1] == 0.0
+        @test cs[end] ≈ 9.0 atol = 1e-13
+        cs_noinit = cumulative_simpson(y; dx = 0.5)
+        @test length(cs_noinit) == length(y) - 1
+        @test cs_noinit[end] ≈ 8 / 3 atol = 1e-13
+        @test_throws ArgumentError cumulative_simpson(Float64[])
+        @test_throws ArgumentError cumulative_simpson([0.0, 1.0, 2.0]; x = [0.0, 2.0, 1.0])
+        @test_throws DimensionMismatch cumulative_simpson(y; x = [0.0])
+
+        @test romb(y; dx = 0.5) ≈ 8 / 3 atol = 1e-14
+        @test romb(collect(0.0:16.0); dx = 1.0) ≈ 128.0 atol = 1e-14
+        @test_throws ArgumentError romb([1.0, 2.0, 3.0, 4.0])
+    end
+
+    @testset "quadrature rules" begin
+        rule = kronrod(3)
+        @test length(rule.kronrod_nodes) == 4
+        @test length(rule.kronrod_weights) == 4
+        @test length(rule.gauss_nodes) == 2
+        @test length(rule.gauss_weights) == 2
+        @test rule.kronrod_nodes[end] == 0.0
+        weight_sum = 2 * sum(rule.kronrod_weights[1:3]) + rule.kronrod_weights[4]
+        @test weight_sum ≈ 2.0 atol = 1e-14
+        @test rule.gauss_nodes[1] ≈ -sqrt(3 / 5) atol = 1e-14
+        @test_throws ArgumentError kronrod(0)
+        @test_throws ArgumentError kronrod(-1)
+        @test_throws ArgumentError kronrod(513)
+
+        nc2 = newton_cotes(2)
+        @test nc2.weights ≈ [1 / 3, 4 / 3, 1 / 3] atol = 1e-15
+        @test nc2.error_coefficient ≈ -1 / 90 atol = 1e-15
+        nc3_order = newton_cotes(3)
+        nc3_pos = newton_cotes([0.0, 1.0, 2.0, 3.0])
+        @test nc3_order.weights ≈ nc3_pos.weights atol = 1e-15
+        @test nc3_order.error_coefficient ≈ nc3_pos.error_coefficient atol = 1e-15
+        @test_throws ArgumentError newton_cotes(0)
+        @test_throws ArgumentError newton_cotes(Float64[])
+    end
+
+    @testset "fixed_quad and quad" begin
+        scale = 3.0
+        @test fixed_quad(x -> scale * x^8, 0.0, 1.0; n = 5) ≈ scale / 9 atol = 1e-14
+        @test_throws ArgumentError fixed_quad(sin, 0.0, Inf; n = 5)
+        @test_throws ArgumentError fixed_quad(sin, 0.0, 1.0; n = 0)
+        @test_throws ArgumentError fixed_quad(sin, 0.0, 1.0; n = 1001)
+
+        q1 = quad(sin, 0.0, pi)
+        @test q1.converged
+        @test q1.ier == :Success
+        @test q1.ier_code == 0
+        @test q1.value ≈ 2.0 atol = 1e-12
+        @test q1.neval == 21
+        @test q1.last == 1
+
+        # Improper integral (QAGI): Euler-Mascheroni constant
+        q_inf = quad(x -> -exp(-x) * log(x), 0.0, Inf)
+        @test q_inf.converged
+        @test q_inf.value ≈ Float64(Base.MathConstants.eulergamma) atol = 1e-8
+
+        # Break points (QAGP) and full_output
+        q_pts = quad(x -> abs(x - 0.3), 0.0, 1.0; points = [0.3], full_output = true)
+        @test q_pts.converged
+        @test q_pts.value ≈ 0.29 atol = 1e-12
+        @test length(q_pts.alist) == q_pts.last
+        @test length(q_pts.blist) == q_pts.last
+        @test length(q_pts.rlist) == q_pts.last
+        @test length(q_pts.elist) == q_pts.last
+        @test length(q_pts.iord) == q_pts.last
+
+        # Closure and Julia exception propagation through callback
+        k = 2.5
+        @test quad(x -> k * x, 0.0, 2.0).value ≈ 5.0 atol = 1e-14
+        @test_throws ErrorException quad(x -> error("boom"), 0.0, 1.0)
+        @test_throws ArgumentError quad(sin, 0.0, 1.0; limit = 0)
+        @test_throws ArgumentError quad(sin, 0.0, Inf; points = [1.0])
+    end
+
+    @testset "tanhsinh and nsum" begin
+        ts = tanhsinh(x -> exp(-x^2), -Inf, Inf)
+        @test ts.success
+        @test ts.status == :Converged
+        @test ts.integral ≈ sqrt(pi) atol = 1e-12
+        @test ts.maxlevel isa Int
+        @test ts.nfev > 0
+
+        ts_log = tanhsinh(x -> -x^2, 0.0, Inf; log = true)
+        @test ts_log.success
+        @test ts_log.integral ≈ log(sqrt(pi) / 2) atol = 1e-11
+
+        @test_throws ArgumentError tanhsinh(sin, 0.0, 1.0; maxlevel = 25)
+        @test_throws ArgumentError tanhsinh(sin, 0.0, 1.0; rtol = -1.0)
+
+        ns = nsum(k -> inv(k^2), 1.0, Inf)
+        @test ns.success
+        @test ns.status == :Converged
+        @test ns.sum ≈ pi^2 / 6 atol = 1e-10
+        @test ns.nfev > 0
+
+        ns_fin = nsum(k -> k, 1.0, 10.0; step = 2.0)
+        @test ns_fin.success
+        @test ns_fin.sum ≈ 25.0 atol = 1e-14
+
+        ns_log = nsum(k -> -2.0 * log(k), 1.0, Inf; log = true)
+        @test ns_log.success
+        @test ns_log.sum ≈ log(pi^2 / 6) atol = 1e-10
+
+        @test_throws ArgumentError nsum(k -> inv(k^2), 1.0, Inf; rtol = NaN)
+    end
+end
+
+@testset "Krylov solvers" begin
+    @testset "eigsolve (real and complex)" begin
+        A = [2.0 -1.0 0.0; -1.0 2.0 -1.0; 0.0 -1.0 2.0]
+        x0 = [1.0, 1.0, 0.5]
+        res_sa = eigsolve(A, x0, 2, :SA; krylovdim = 3, maxiter = 10, tol = 1e-12)
+        @test res_sa.converged >= 2
+        @test length(res_sa.values) >= 2
+        @test res_sa.values[1] ≈ 2 - sqrt(2) atol = 1e-12
+        @test res_sa.values[2] ≈ 2.0 atol = 1e-12
+        @test res_sa.normres[1] <= 1e-11
+        @test A * res_sa.vectors[1] ≈ res_sa.values[1] * res_sa.vectors[1] atol = 1e-11
+
+        res_la = eigsolve(A, x0, 1, :LA; krylovdim = 3, maxiter = 10, tol = 1e-12)
+        @test res_la.converged >= 1
+        @test res_la.values[1] ≈ 2 + sqrt(2) atol = 1e-12
+
+        # Complex Hermitian matrix
+        H = ComplexF64[
+            2.0 (-1.0 + 0.5im) 0.0
+            (-1.0 - 0.5im) 3.0 (-0.5im)
+            0.0 (0.5im) 1.0
+        ]
+        z0 = ComplexF64[1.0 + 0.2im, -0.5 + 0.3im, 0.7 - 0.1im]
+        res_h = eigsolve(H, z0, 1, :LM; krylovdim = 3, maxiter = 10, tol = 1e-12)
+        @test res_h.converged >= 1
+        v = res_h.vectors[1]
+        @test v isa Vector{ComplexF64}
+        @test H * v ≈ res_h.values[1] * v atol = 1e-11
+
+        # Rank-2 tensor linear map (diagonal operator on 2x3 array)
+        weights = [1.0 4.0 9.0; 2.0 5.0 10.0]
+        res_t = eigsolve(X -> weights .* X, ones(2, 3), 2, :SA; krylovdim = 6, tol = 1e-12)
+        @test res_t.converged >= 2
+        @test res_t.values[1] ≈ 1.0 atol = 1e-12
+        @test res_t.values[2] ≈ 2.0 atol = 1e-12
+        @test size(res_t.vectors[1]) == (2, 3)
+
+        @test_throws ArgumentError eigsolve(A, x0, 1, :LI)
+        @test_throws ArgumentError eigsolve(A, x0, 1, :UNKNOWN)
+        @test_throws DimensionMismatch eigsolve(A, [1.0, 2.0], 1, :SA)
+        @test_throws ErrorException eigsolve(x -> error("op boom"), x0, 1, :SA)
+    end
+
+    @testset "linsolve (CG and GMRES, real and complex)" begin
+        # SPD system for CG and GMRES
+        A = [4.0 -1.0 0.0; -1.0 4.0 -1.0; 0.0 -1.0 4.0]
+        x_true = [1.0, 2.0, -1.5]
+        b = A * x_true
+
+        sol_cg = linsolve(A, b; method = :cg, tol = 1e-12)
+        @test sol_cg.converged
+        @test sol_cg.x ≈ x_true atol = 1e-11
+        @test sol_cg.normres < 1e-11
+
+        sol_gmres = linsolve(A, b; method = :gmres, tol = 1e-12)
+        @test sol_gmres.converged
+        @test sol_gmres.x ≈ x_true atol = 1e-11
+        @test sol_gmres.normres < 1e-11
+
+        # Shifted nonsymmetric system (a0 * I + a1 * B) * x = b
+        B = [3.0 1.0 -0.5; -0.2 2.5 0.4; 0.3 -0.7 4.0]
+        a0, a1 = 1.5, 2.0
+        b_shift = (a0 * [1.0 0.0 0.0; 0.0 1.0 0.0; 0.0 0.0 1.0] + a1 * B) * x_true
+        sol_shift = linsolve(B, b_shift; method = :gmres, a0, a1, tol = 1e-12)
+        @test sol_shift.converged
+        @test sol_shift.x ≈ x_true atol = 1e-11
+
+        # Complex Hermitian positive definite (CG) and non-Hermitian (GMRES)
+        Hc = ComplexF64[
+            5.0 (1.0 - 0.5im) 0.0
+            (1.0 + 0.5im) 6.0 (0.5im)
+            0.0 (-0.5im) 4.0
+        ]
+        zc_true = ComplexF64[1.0 + 0.5im, -0.5 + 1.0im, 2.0 - 0.25im]
+        bc = Hc * zc_true
+        sol_ccg = linsolve(Hc, bc; method = :cg, tol = 1e-12)
+        @test sol_ccg.converged
+        @test sol_ccg.x isa Vector{ComplexF64}
+        @test sol_ccg.x ≈ zc_true atol = 1e-11
+
+        Nc = ComplexF64[
+            4.0 (0.5 + 1.0im) -0.2
+            (-0.3im) 3.5 (0.4 - 0.2im)
+            0.25 (-0.5 + 0.1im) 5.0
+        ]
+        sol_cgmres = linsolve(Nc, Nc * zc_true; method = :gmres, tol = 1e-12)
+        @test sol_cgmres.converged
+        @test sol_cgmres.x ≈ zc_true atol = 1e-11
+
+        # Closure on rank-2 array
+        diag2 = [2.0 3.0; 4.0 5.0]
+        b2 = [4.0 9.0; 8.0 15.0]
+        sol_arr = linsolve(X -> diag2 .* X, b2; method = :cg, tol = 1e-12)
+        @test sol_arr.converged
+        @test sol_arr.x ≈ b2 ./ diag2 atol = 1e-11
+
+        @test_throws ArgumentError linsolve(A, b; method = :unknown)
+        @test_throws DimensionMismatch linsolve(A, b, [0.0, 0.0])
+        @test_throws ErrorException linsolve(x -> error("lin boom"), b; method = :gmres)
+    end
+end
+
 module CrateImports
 using TenferroSci.Specials
-using TenferroSci.Minimize
+using TenferroSci.Optimize
 using TenferroSci.Interpolate
+using TenferroSci.Integrate
+using TenferroSci.TenferroKrylov
 end
 
 @testset "Crate-specific imports" begin
+    @test !isdefined(TenferroSci, :Minimize)
     @test CrateImports.gamma === TenferroSci.gamma
     @test CrateImports.Float64x2 === TenferroSci.Float64x2
     @test TenferroSci.Specials.Df64 === TenferroSci.Df64
     @test CrateImports.minimize === TenferroSci.minimize
     @test CrateImports.aaa === TenferroSci.aaa
+    @test CrateImports.trapezoid === TenferroSci.trapezoid
+    @test CrateImports.cumulative_trapezoid === TenferroSci.cumulative_trapezoid
+    @test CrateImports.simpson === TenferroSci.simpson
+    @test CrateImports.cumulative_simpson === TenferroSci.cumulative_simpson
+    @test CrateImports.romb === TenferroSci.romb
+    @test CrateImports.quad === TenferroSci.quad
+    @test CrateImports.fixed_quad === TenferroSci.fixed_quad
+    @test CrateImports.kronrod === TenferroSci.kronrod
+    @test CrateImports.newton_cotes === TenferroSci.newton_cotes
+    @test CrateImports.tanhsinh === TenferroSci.tanhsinh
+    @test CrateImports.nsum === TenferroSci.nsum
+    @test CrateImports.eigsolve === TenferroSci.eigsolve
+    @test CrateImports.linsolve === TenferroSci.linsolve
 end
