@@ -2,7 +2,7 @@
 name = "tenferro_sci_ffi"
 version = "0.1.0"
 edition = "2021"
-description = "Julia-facing FFI wrappers for the specials crate of tenferro-sci-rs"
+description = "Julia-facing FFI wrappers for tenferro-sci-rs crates"
 license = "MIT OR Apache-2.0"
 publish = false
 
@@ -13,7 +13,12 @@ crate-type = ["cdylib"]
 rustcall_julia_macros = "0.7.4"
 # Unpublished: pin the exact upstream commit so that the Julia package and the
 # reference tests in tenferro-sci-rs speak about the same code.
-specials = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "0f0f5e01958ef577939a18de754aabe1a29a6c1c", features = ["xprec"] }
+tsci-specials = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "d45321a9ff431fdb4cf5370730b5cf4d579c6a47", features = ["xprec"] }
 xprec = "0.2.3"
-interpolate = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "0f0f5e01958ef577939a18de754aabe1a29a6c1c" }
-minimize = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "0f0f5e01958ef577939a18de754aabe1a29a6c1c" }
+tsci-interpolate = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "d45321a9ff431fdb4cf5370730b5cf4d579c6a47" }
+tsci-optimize = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "d45321a9ff431fdb4cf5370730b5cf4d579c6a47" }
+tsci-integrate = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "d45321a9ff431fdb4cf5370730b5cf4d579c6a47" }
+tenferro-krylov = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "d45321a9ff431fdb4cf5370730b5cf4d579c6a47" }
+tenferro-cpu = "0.14.0"
+tenferro-tensor = "0.14.0"
+num-complex = "0.4.6"

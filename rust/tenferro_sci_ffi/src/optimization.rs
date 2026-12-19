@@ -1,5 +1,5 @@
-use minimize::{bfgs, lbfgs};
 use rustcall_julia_macros::julia;
+use tsci_optimize::{bfgs, lbfgs};
 
 enum State {
     Bfgs(bfgs::BfgsConfig, Box<bfgs::BfgsState<Vec<f64>>>),

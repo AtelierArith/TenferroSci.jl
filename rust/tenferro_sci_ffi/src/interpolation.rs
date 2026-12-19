@@ -1,5 +1,5 @@
-use interpolate::{Aaa, AaaConfig};
 use rustcall_julia_macros::julia;
+use tsci_interpolate::{Aaa, AaaConfig};
 
 #[julia]
 pub struct AaaFit {
