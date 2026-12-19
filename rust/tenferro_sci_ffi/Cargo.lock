@@ -1241,6 +1241,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "tenferro-ad"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d701551f7e51d22af5d85cd4fc0352c738c45db0091abd1cdf668b00ebe73494"
+dependencies = [
+ "computegraph",
+ "lru",
+ "num-complex",
+ "num-traits",
+ "tenferro-cpu",
+ "tenferro-internal-extension-macros",
+ "tenferro-internal-ops",
+ "tenferro-runtime",
+ "tenferro-tensor",
+ "thiserror 2.0.21",
+ "tidu",
+]
+
+[[package]]
 name = "tenferro-core-ops"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1345,7 +1364,7 @@ dependencies = [
 [[package]]
 name = "tenferro-krylov"
 version = "0.1.0"
-source = "git+https://github.com/tensor4all/tenferro-sci-rs?rev=d45321a9ff431fdb4cf5370730b5cf4d579c6a47#d45321a9ff431fdb4cf5370730b5cf4d579c6a47"
+source = "git+https://github.com/tensor4all/tenferro-sci-rs?rev=46194ca45dc3f1888cec4fe41e8062a46e6269fb#46194ca45dc3f1888cec4fe41e8062a46e6269fb"
 dependencies = [
  "krylov",
  "num-complex",
@@ -1370,6 +1389,18 @@ dependencies = [
  "tenferro-tensor",
  "thiserror 2.0.21",
  "tinyvec",
+]
+
+[[package]]
+name = "tenferro-special"
+version = "0.1.0"
+source = "git+https://github.com/tensor4all/tenferro-sci-rs?rev=46194ca45dc3f1888cec4fe41e8062a46e6269fb#46194ca45dc3f1888cec4fe41e8062a46e6269fb"
+dependencies = [
+ "tenferro-ad",
+ "tenferro-cpu",
+ "tenferro-runtime",
+ "tenferro-tensor",
+ "tsci-specials",
 ]
 
 [[package]]
@@ -1404,8 +1435,11 @@ version = "0.1.0"
 dependencies = [
  "num-complex",
  "rustcall_julia_macros",
+ "tenferro-ad",
  "tenferro-cpu",
  "tenferro-krylov",
+ "tenferro-runtime",
+ "tenferro-special",
  "tenferro-tensor",
  "tsci-integrate",
  "tsci-interpolate",
@@ -1473,6 +1507,15 @@ dependencies = [
  "loom",
  "rayon",
  "thiserror 1.0.69",
+]
+
+[[package]]
+name = "tidu"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8b1a04117c3c555fb0385ff0fa1df6100025be20b8693495574cf27663918993"
+dependencies = [
+ "computegraph",
 ]
 
 [[package]]
@@ -1573,7 +1616,7 @@ dependencies = [
 [[package]]
 name = "tsci-integrate"
 version = "0.1.0"
-source = "git+https://github.com/tensor4all/tenferro-sci-rs?rev=d45321a9ff431fdb4cf5370730b5cf4d579c6a47#d45321a9ff431fdb4cf5370730b5cf4d579c6a47"
+source = "git+https://github.com/tensor4all/tenferro-sci-rs?rev=46194ca45dc3f1888cec4fe41e8062a46e6269fb#46194ca45dc3f1888cec4fe41e8062a46e6269fb"
 dependencies = [
  "colmat 0.36.0",
  "num-complex",
@@ -1583,7 +1626,7 @@ dependencies = [
 [[package]]
 name = "tsci-interpolate"
 version = "0.1.0"
-source = "git+https://github.com/tensor4all/tenferro-sci-rs?rev=d45321a9ff431fdb4cf5370730b5cf4d579c6a47#d45321a9ff431fdb4cf5370730b5cf4d579c6a47"
+source = "git+https://github.com/tensor4all/tenferro-sci-rs?rev=46194ca45dc3f1888cec4fe41e8062a46e6269fb#46194ca45dc3f1888cec4fe41e8062a46e6269fb"
 dependencies = [
  "colmat 0.36.0",
  "num-complex",
@@ -1595,7 +1638,7 @@ dependencies = [
 [[package]]
 name = "tsci-optimize"
 version = "0.1.0"
-source = "git+https://github.com/tensor4all/tenferro-sci-rs?rev=d45321a9ff431fdb4cf5370730b5cf4d579c6a47#d45321a9ff431fdb4cf5370730b5cf4d579c6a47"
+source = "git+https://github.com/tensor4all/tenferro-sci-rs?rev=46194ca45dc3f1888cec4fe41e8062a46e6269fb#46194ca45dc3f1888cec4fe41e8062a46e6269fb"
 dependencies = [
  "colmat 0.36.0",
  "num-complex",
@@ -1605,7 +1648,7 @@ dependencies = [
 [[package]]
 name = "tsci-specials"
 version = "0.1.0"
-source = "git+https://github.com/tensor4all/tenferro-sci-rs?rev=d45321a9ff431fdb4cf5370730b5cf4d579c6a47#d45321a9ff431fdb4cf5370730b5cf4d579c6a47"
+source = "git+https://github.com/tensor4all/tenferro-sci-rs?rev=46194ca45dc3f1888cec4fe41e8062a46e6269fb#46194ca45dc3f1888cec4fe41e8062a46e6269fb"
 dependencies = [
  "astro-float-num",
  "colmat 0.36.0",

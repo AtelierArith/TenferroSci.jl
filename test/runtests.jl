@@ -603,6 +603,34 @@ end
 
         @test_throws ArgumentError nsum(k -> inv(k^2), 1.0, Inf; rtol = NaN)
     end
+
+    @testset "nquad, dblquad, and tplquad" begin
+        # Area between sin and cos on [0, pi/4]: sqrt(2) - 1
+        d1 = dblquad((y, x) -> 1.0, 0.0, pi / 4, sin, cos)
+        @test d1.converged
+        @test d1.value ≈ sqrt(2.0) - 1.0 atol = 1e-12
+        @test d1.neval > 0
+        @test length(d1.levels) == 2
+
+        # Constant limits
+        d2 = dblquad((y, x) -> x * y, 0.0, 2.0, 0.0, 1.0)
+        @test d2.converged
+        @test d2.value ≈ 1.0 atol = 1e-13
+
+        # Unit 3-simplex volume: 1/6 (checks qfun(x, y) order!)
+        t1 = tplquad((z, y, x) -> 1.0, 0.0, 1.0, 0.0, x -> 1.0 - x, 0.0, (x, y) -> 1.0 - x - y)
+        @test t1.converged
+        @test t1.value ≈ 1 / 6 atol = 1e-12
+        @test length(t1.levels) == 3
+
+        # General nquad with dependent bounds
+        nq = nquad((x0, x1, x2) -> x0 + x1 + x2, ((x1, x2) -> (0.0, x1), x2 -> (0.0, x2), (0.0, 1.0)))
+        @test nq.converged
+        @test nq.value ≈ 0.25 atol = 1e-12
+
+        @test_throws ArgumentError nquad(x -> x, ())
+        @test_throws ErrorException dblquad((y, x) -> error("nquad boom"), 0.0, 1.0, 0.0, 1.0)
+    end
 end
 
 @testset "Krylov solvers" begin
@@ -707,12 +735,46 @@ end
     end
 end
 
+@testset "TenferroSpecial tensor ops and AD" begin
+    TS = TenferroSci.TenferroSpecial
+    x = [0.5 1.0; 1.5 2.0]
+    @test TS.lgamma(x) ≈ lgamma.(x) atol = 1e-14
+    @test TS.digamma(x) ≈ digamma.(x) atol = 1e-14
+    @test TS.polygamma(1, x) ≈ trigamma.(x) atol = 1e-13
+    @test TS.i0e(x) ≈ i0e.(x) atol = 1e-14
+    @test TS.i1e(x) ≈ i1e.(x) atol = 1e-14
+
+    # Float32 preserves element type and shape
+    x32 = Float32[0.5 1.0; 2.0 3.0]
+    y32 = TS.lgamma(x32)
+    @test y32 isa Matrix{Float32}
+    @test size(y32) == (2, 2)
+    @test y32 ≈ Float32.(lgamma.(Float64.(x32))) rtol = 1e-6
+
+    # JVP and VJP via semantic_ad_rules
+    cot = [2.0 -1.0; 0.5 3.0]
+    @test TS.vjp(:lgamma, x, cot) ≈ cot .* digamma.(x) atol = 1e-13
+    @test TS.jvp(:lgamma, x, cot) ≈ cot .* digamma.(x) atol = 1e-13
+    @test TS.vjp(:digamma, x, cot) ≈ cot .* trigamma.(x) atol = 1e-13
+    @test TS.vjp(:polygamma, x, cot; n = 1) ≈ cot .* polygamma.(2, x) atol = 1e-12
+    @test TS.vjp(:i0e, x, cot) ≈ cot .* (i1e.(x) .- sign.(x) .* i0e.(x)) atol = 1e-13
+    @test TS.vjp(:i1e, [0.0, 1.5], [1.0, 2.0]) ≈ [0.5, 2.0 * (i0e(1.5) - i1e(1.5) / 1.5 - i1e(1.5))] atol = 1e-13
+
+    @test TS.vjp(:lgamma, Float32[1.0, 2.0], Float32[1.0, 1.0]) isa Vector{Float32}
+    @test_throws ArgumentError TS.vjp(:unknown, x, cot)
+    @test_throws DimensionMismatch TS.vjp(:lgamma, x, [1.0])
+end
+
 module CrateImports
 using TenferroSci.Specials
 using TenferroSci.Optimize
 using TenferroSci.Interpolate
 using TenferroSci.Integrate
 using TenferroSci.TenferroKrylov
+end
+
+module TenferroSpecialImports
+using TenferroSci.TenferroSpecial
 end
 
 @testset "Crate-specific imports" begin
@@ -745,6 +807,11 @@ end
     @test CrateImports.newton_cotes === TenferroSci.newton_cotes
     @test CrateImports.tanhsinh === TenferroSci.tanhsinh
     @test CrateImports.nsum === TenferroSci.nsum
+    @test CrateImports.nquad === TenferroSci.nquad
+    @test CrateImports.dblquad === TenferroSci.dblquad
+    @test CrateImports.tplquad === TenferroSci.tplquad
     @test CrateImports.eigsolve === TenferroSci.eigsolve
     @test CrateImports.linsolve === TenferroSci.linsolve
+    @test TenferroSpecialImports.lgamma === TenferroSci.TenferroSpecial.lgamma
+    @test TenferroSpecialImports.vjp === TenferroSci.TenferroSpecial.vjp
 end

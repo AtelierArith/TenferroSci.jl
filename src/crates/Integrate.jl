@@ -4,7 +4,8 @@ using ..TenferroSci: Bindings
 import RustCall
 
 export trapezoid, cumulative_trapezoid, simpson, cumulative_simpson, romb,
-    quad, fixed_quad, kronrod, newton_cotes, tanhsinh, nsum
+    quad, fixed_quad, kronrod, newton_cotes, tanhsinh, nsum,
+    nquad, dblquad, tplquad
 
 function _unwrap_or_argerror(res)
     RustCall.is_ok(res) || throw(ArgumentError(String(res.value)))
@@ -370,6 +371,142 @@ function nsum(
     finally
         finalize(state)
     end
+end
+
+"""
+    nquad(f, ranges; epsabs=1.49e-8, epsrel=1.49e-8, limit=50)
+
+Iterated adaptive quadrature over `length(ranges)` variables by nesting `quad`,
+matching `scipy.integrate.nquad`.
+
+`ranges[1]` is the innermost variable `x0` and `ranges[end]` is the outermost
+variable `x_{n-1}`. Each element of `ranges` is either a `(low, high)` pair of
+real numbers or a callable `r(x_{i+1}, ..., x_{n-1})` returning `(low, high)`.
+`f` is called as `f(x0, x1, ..., x_{n-1})`.
+
+Return a named tuple `(; value, abserr, neval, converged, levels)`.
+"""
+function nquad(
+    f,
+    ranges;
+    epsabs::Real = 1.49e-8,
+    epsrel::Real = 1.49e-8,
+    limit::Integer = 50,
+)
+    limit >= 0 || throw(ArgumentError("limit must be non-negative"))
+    range_list = collect(ranges)
+    n_levels = length(range_list)
+
+    eval_cb = function (
+        x0_ptr::Ptr{Float64},
+        n_x0::Csize_t,
+        outer_ptr::Ptr{Float64},
+        n_outer::Csize_t,
+        out_ptr::Ptr{Float64},
+    )
+        x0s = unsafe_wrap(Array, x0_ptr, (Int(n_x0),); own = false)
+        outer = Int(n_outer) == 0 ? Float64[] : copy(unsafe_wrap(Array, outer_ptr, (Int(n_outer),); own = false))
+        out = unsafe_wrap(Array, out_ptr, (Int(n_x0),); own = false)
+        @inbounds for i in 1:Int(n_x0)
+            out[i] = Float64(f(x0s[i], outer...))
+        end
+        return Int32(1)
+    end
+
+    range_cb = function (
+        level_idx::Csize_t,
+        outer_ptr::Ptr{Float64},
+        n_outer::Csize_t,
+        low_ptr::Ptr{Float64},
+        high_ptr::Ptr{Float64},
+    )
+        spec = range_list[Int(level_idx) + 1]
+        lo, hi = if spec isa Tuple || spec isa AbstractVector
+            length(spec) == 2 || throw(ArgumentError("each fixed range must have length 2"))
+            (spec[1], spec[2])
+        else
+            outer = Int(n_outer) == 0 ? Float64[] : copy(unsafe_wrap(Array, outer_ptr, (Int(n_outer),); own = false))
+            spec(outer...)
+        end
+        unsafe_store!(low_ptr, Float64(lo))
+        unsafe_store!(high_ptr, Float64(hi))
+        return Int32(1)
+    end
+
+    out = _unwrap_or_argerror(
+        Bindings.NQuadOutput(
+            eval_cb,
+            range_cb,
+            UInt(n_levels),
+            Float64(epsabs),
+            Float64(epsrel),
+            UInt(limit),
+        ),
+    )
+    try
+        nl = Int(Bindings.n_levels(out))
+        calls_u = Vector{Csize_t}(undef, nl)
+        nevals_u = Vector{Csize_t}(undef, nl)
+        Bindings.copy_level_stats(out, calls_u, nevals_u)
+        levels = [(; calls = Int(calls_u[i]), neval = Int(nevals_u[i])) for i in 1:nl]
+        return (;
+            value = Bindings.value(out),
+            abserr = Bindings.abserr(out),
+            neval = Int(Bindings.neval(out)),
+            converged = Bindings.success(out),
+            levels,
+        )
+    finally
+        finalize(out)
+    end
+end
+
+_eval_limit(lim::Real, _args...) = Float64(lim)
+_eval_limit(lim, args...) = Float64(lim(args...))
+
+"""
+    dblquad(f, a, b, gfun, hfun; epsabs=1.49e-8, epsrel=1.49e-8)
+
+Double integral of `f(y, x)` over `x` from `a` to `b` and `y` from `gfun(x)` to
+`hfun(x)`, matching `scipy.integrate.dblquad`. `gfun` and `hfun` may be real
+constants or callables of `x`.
+"""
+function dblquad(
+    f,
+    a::Real,
+    b::Real,
+    gfun,
+    hfun;
+    epsabs::Real = 1.49e-8,
+    epsrel::Real = 1.49e-8,
+)
+    y_range = x -> (_eval_limit(gfun, x), _eval_limit(hfun, x))
+    return nquad(f, (y_range, (Float64(a), Float64(b))); epsabs, epsrel)
+end
+
+"""
+    tplquad(f, a, b, gfun, hfun, qfun, rfun; epsabs=1.49e-8, epsrel=1.49e-8)
+
+Triple integral of `f(z, y, x)` over `x` from `a` to `b`, `y` from `gfun(x)` to
+`hfun(x)`, and `z` from `qfun(x, y)` to `rfun(x, y)`, matching
+`scipy.integrate.tplquad`. Each inner limit may be a real constant or a callable
+(`gfun`/`hfun` take `x`; `qfun`/`rfun` take `(x, y)`).
+"""
+function tplquad(
+    f,
+    a::Real,
+    b::Real,
+    gfun,
+    hfun,
+    qfun,
+    rfun;
+    epsabs::Real = 1.49e-8,
+    epsrel::Real = 1.49e-8,
+)
+    # `nquad` passes outer coordinates innermost-first `(y, x)`; SciPy's qfun/rfun take `(x, y)`.
+    z_range = (y, x) -> (_eval_limit(qfun, x, y), _eval_limit(rfun, x, y))
+    y_range = x -> (_eval_limit(gfun, x), _eval_limit(hfun, x))
+    return nquad(f, (z_range, y_range, (Float64(a), Float64(b))); epsabs, epsrel)
 end
 
 end # module Integrate

@@ -15,6 +15,7 @@ dropping a leading `tsci-` prefix for `tsci-*` core crates (for example,
 | `tsci-interpolate` | `TenferroSci.Interpolate` | `using TenferroSci.Interpolate: aaa` |
 | `tsci-integrate` | `TenferroSci.Integrate` | `using TenferroSci.Integrate: quad` |
 | `tenferro-krylov` | `TenferroSci.TenferroKrylov` | `using TenferroSci.TenferroKrylov: eigsolve` |
+| `tenferro-special` | `TenferroSci.TenferroSpecial` | `using TenferroSci.TenferroSpecial: lgamma, vjp` |
 
 Place each submodule's entry file at `src/crates/<Submodule>.jl`. If its
 implementation spans multiple files, keep the supporting files in

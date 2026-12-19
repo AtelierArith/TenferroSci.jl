@@ -7,8 +7,8 @@ numerical integration, and Krylov solvers from
 called through [RustCall.jl](https://github.com/AtelierArith/RustCall.jl).
 
 The Rust facade wraps the upstream `tsci-specials`, `tsci-optimize`,
-`tsci-interpolate`, `tsci-integrate`, and `tenferro-krylov` crates. The
-special-function bindings offer two evaluation strategies:
+`tsci-interpolate`, `tsci-integrate`, `tenferro-krylov`, and `tenferro-special`
+crates. The special-function bindings offer two evaluation strategies:
 
 * `Float64` uses kernels ported from SciPy's xsf, so the results agree with
   `scipy.special` to within a few ulp.
@@ -48,7 +48,8 @@ are loaded.
 
 Load individual crates' Julia APIs with `using TenferroSci.Specials`,
 `using TenferroSci.Optimize`, `using TenferroSci.Interpolate`,
-`using TenferroSci.Integrate`, or `using TenferroSci.TenferroKrylov`.
+`using TenferroSci.Integrate`, `using TenferroSci.TenferroKrylov`, or
+`using TenferroSci.TenferroSpecial`.
 
 `TenferroSci.Optimize` exposes `minimize` (`:bfgs`, `:lbfgs`, `:lbfgsb`, `:cg`,
 `:nelder_mead`), `minimize_scalar`, `root_scalar`, `root`, `least_squares`,
@@ -58,9 +59,12 @@ Load individual crates' Julia APIs with `using TenferroSci.Specials`,
 `make_interp_spline`, `make_lsq_spline`, `make_smoothing_spline`,
 `RegularGridInterpolator`, and `interpn`. `TenferroSci.Integrate` exposes
 `trapezoid`, `cumulative_trapezoid`, `simpson`, `cumulative_simpson`, `romb`,
-`quad`, `fixed_quad`, `kronrod`, `newton_cotes`, `tanhsinh`, and `nsum`.
+`quad`, `fixed_quad`, `kronrod`, `newton_cotes`, `tanhsinh`, `nsum`, `nquad`,
+`dblquad`, and `tplquad`.
 `TenferroSci.TenferroKrylov` exposes `eigsolve` (Lanczos) and `linsolve`
-(CG and restarted GMRES) for real and complex arrays. `TenferroSci.Specials`
+(CG and restarted GMRES) for real and complex arrays.
+`TenferroSci.TenferroSpecial` exposes tensor-valued `lgamma`, `digamma`,
+`polygamma`, `i0e`, `i1e` and their autodiff `jvp`/`vjp` rules. `TenferroSci.Specials`
 exposes the real special-function families (gamma, incomplete gamma/beta,
 error/Fresnel/normal, Bessel/Kelvin, elliptic/Jacobi/Carlson, hypergeometric,
 orthogonal polynomials, statistical distributions, convenience helpers, and
@@ -80,6 +84,7 @@ include("crates/Optimize.jl")
 include("crates/Interpolate.jl")
 include("crates/Integrate.jl")
 include("crates/TenferroKrylov.jl")
+include("crates/TenferroSpecial.jl")
 
 using .Specials: Df64
 using .Specials
@@ -89,7 +94,7 @@ using .Interpolate
 using .Integrate
 using .TenferroKrylov
 
-public Specials, Optimize, Interpolate, Integrate, TenferroKrylov
+public Specials, Optimize, Interpolate, Integrate, TenferroKrylov, TenferroSpecial
 
 export gamma, lgamma, gammasgn, rgamma, digamma, zeta, beta, lbeta, poch,
     lgam1p, binom, zetac, trigamma, digammainv, gen_harmonic, stirling2,
@@ -131,6 +136,7 @@ export gamma, lgamma, gammasgn, rgamma, digamma, zeta, beta, lbeta, poch,
     RegularGridInterpolator, interpn, derivative, antiderivative, integrate,
     trapezoid, cumulative_trapezoid, simpson, cumulative_simpson, romb,
     quad, fixed_quad, kronrod, newton_cotes, tanhsinh, nsum,
+    nquad, dblquad, tplquad,
     eigsolve, linsolve
 
 end # module TenferroSci

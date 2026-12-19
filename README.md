@@ -60,8 +60,8 @@ implementations):
   kept non-exported to avoid colliding with `Base`).
 
 The Rust facade pins `tsci-specials`, `tsci-optimize`, `tsci-interpolate`,
-`tsci-integrate`, and `tenferro-krylov` to the same upstream commit in
-`rust/tenferro_sci_ffi/Cargo.toml`.
+`tsci-integrate`, `tenferro-krylov`, and `tenferro-special` to the same
+upstream commit in `rust/tenferro_sci_ffi/Cargo.toml`.
 
 ## Julia modules
 
@@ -70,8 +70,9 @@ The Rust facade pins `tsci-specials`, `tsci-optimize`, `tsci-interpolate`,
 | `using TenferroSci.Specials` | `tsci-specials` | Real special functions (`Float64` / `Float64x2`), distributions, orthogonal polynomials, Gauss roots |
 | `using TenferroSci.Optimize` | `tsci-optimize` | `minimize` (`:bfgs`, `:lbfgs`, `:lbfgsb`, `:cg`, `:nelder_mead`), `minimize_scalar`, `root_scalar`, `root`, `least_squares`, `curve_fit`, `linear_sum_assignment` |
 | `using TenferroSci.Interpolate` | `tsci-interpolate` | `aaa`, `CubicSpline`, `PchipInterpolator`, `Akima1DInterpolator`, `FloaterHormannInterpolator`, `BarycentricInterpolator`, `BSpline`, `make_interp_spline`, `make_lsq_spline`, `make_smoothing_spline`, `RegularGridInterpolator`, `interpn` |
-| `using TenferroSci.Integrate` | `tsci-integrate` | `trapezoid`, `cumulative_trapezoid`, `simpson`, `cumulative_simpson`, `romb`, `quad`, `fixed_quad`, `kronrod`, `newton_cotes`, `tanhsinh`, `nsum` |
+| `using TenferroSci.Integrate` | `tsci-integrate` | `trapezoid`, `cumulative_trapezoid`, `simpson`, `cumulative_simpson`, `romb`, `quad`, `fixed_quad`, `kronrod`, `newton_cotes`, `tanhsinh`, `nsum`, `nquad`, `dblquad`, `tplquad` |
 | `using TenferroSci.TenferroKrylov` | `tenferro-krylov` | `eigsolve` (Lanczos) and `linsolve` (CG, GMRES) |
+| `using TenferroSci.TenferroSpecial` | `tenferro-special` | Tensor `lgamma`, `digamma`, `polygamma`, `i0e`, `i1e` (`Float32` / `Float64`) and `jvp` / `vjp` AD |
 
 The same functions are also available through `using TenferroSci`.
 
@@ -296,9 +297,8 @@ cargo build --release
 * Support `Float64x3`/`Float64x4` natively. The Rust algorithms truncate at the
   scalar type's epsilon, so this needs a three- or four-limb Rust type
   implementing `tsci_specials::Real`; until then, round to `Float64x2` explicitly.
-* Once tenferro-sci-rs adds `tenferro-optimize`, `tenferro-special`,
-  `tenferro-integrate`, `tenferro-interpolate`, and the other crates, bind them
-  the same way.
+* Once tenferro-sci-rs adds `tenferro-optimize`, `tenferro-integrate`,
+  `tenferro-interpolate`, and the other crates, bind them the same way.
 
 ## License
 
