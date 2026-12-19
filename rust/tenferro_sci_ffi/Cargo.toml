@@ -13,12 +13,15 @@ crate-type = ["cdylib"]
 rustcall_julia_macros = "0.7.4"
 # Unpublished: pin the exact upstream commit so that the Julia package and the
 # reference tests in tenferro-sci-rs speak about the same code.
-tsci-specials = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "d45321a9ff431fdb4cf5370730b5cf4d579c6a47", features = ["xprec"] }
+tsci-specials = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "46194ca45dc3f1888cec4fe41e8062a46e6269fb", features = ["xprec"] }
 xprec = "0.2.3"
-tsci-interpolate = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "d45321a9ff431fdb4cf5370730b5cf4d579c6a47" }
-tsci-optimize = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "d45321a9ff431fdb4cf5370730b5cf4d579c6a47" }
-tsci-integrate = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "d45321a9ff431fdb4cf5370730b5cf4d579c6a47" }
-tenferro-krylov = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "d45321a9ff431fdb4cf5370730b5cf4d579c6a47" }
+tsci-interpolate = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "46194ca45dc3f1888cec4fe41e8062a46e6269fb" }
+tsci-optimize = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "46194ca45dc3f1888cec4fe41e8062a46e6269fb" }
+tsci-integrate = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "46194ca45dc3f1888cec4fe41e8062a46e6269fb" }
+tenferro-krylov = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "46194ca45dc3f1888cec4fe41e8062a46e6269fb" }
+tenferro-special = { git = "https://github.com/tensor4all/tenferro-sci-rs", rev = "46194ca45dc3f1888cec4fe41e8062a46e6269fb" }
+tenferro-ad = "0.14.0"
 tenferro-cpu = "0.14.0"
+tenferro-runtime = "0.14.0"
 tenferro-tensor = "0.14.0"
 num-complex = "0.4.6"

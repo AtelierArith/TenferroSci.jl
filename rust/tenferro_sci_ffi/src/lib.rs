@@ -1,6 +1,6 @@
 //! Julia-facing wrappers for the `tsci-specials`, `tsci-optimize`,
-//! `tsci-interpolate`, `tsci-integrate`, and `tenferro-krylov` crates of
-//! tenferro-sci-rs.
+//! `tsci-interpolate`, `tsci-integrate`, `tenferro-krylov`, and
+//! `tenferro-special` crates of tenferro-sci-rs.
 //!
 //! RustCall.jl scans this crate for `#[julia]` items. Every function is
 //! concrete because `#[julia]` cannot bind a generic Rust function: the
@@ -20,6 +20,7 @@ mod interpolation;
 mod krylov;
 mod optimization;
 mod specials;
+mod tenferro_special;
 
 use rustcall_julia_macros::julia;
 use xprec::Df64;

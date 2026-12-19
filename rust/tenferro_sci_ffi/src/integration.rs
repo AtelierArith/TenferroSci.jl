@@ -1,9 +1,12 @@
+use std::cell::Cell;
+use std::rc::Rc;
+
 use rustcall_julia_macros::julia;
 use tsci_integrate::{
-    cumulative_simpson, cumulative_trapezoid, fixed_quad, kronrod, newton_cotes, pointwise, quad,
-    romb, simpson, trapezoid, GaussKronrodRule, NSumConfig, NSumState, NSumStep, NewtonCotes,
-    NewtonCotesNodes, QuadOptions, QuadResult, SampleSpacing, TanhSinhConfig, TanhSinhState,
-    TanhSinhStep,
+    cumulative_simpson, cumulative_trapezoid, fixed_quad, kronrod, newton_cotes, nquad, pointwise,
+    quad, romb, simpson, trapezoid, GaussKronrodRule, NQuadLevel, NQuadResult, NSumConfig,
+    NSumState, NSumStep, NewtonCotes, NewtonCotesNodes, QuadOptions, QuadResult, SampleSpacing,
+    TanhSinhConfig, TanhSinhState, TanhSinhStep,
 };
 
 fn copy_output(res: &[f64], out: &mut [f64]) -> Result<usize, String> {
@@ -495,6 +498,106 @@ impl NSumSolver {
         match self.state.ask() {
             NSumStep::Done(res) => res.nfev,
             NSumStep::Evaluate(_) => 0,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Iterated adaptive quadrature (nquad / dblquad / tplquad)
+// ---------------------------------------------------------------------------
+
+#[julia]
+pub struct NQuadOutput {
+    result: NQuadResult,
+}
+
+#[julia]
+impl NQuadOutput {
+    #[julia]
+    #[allow(clippy::too_many_arguments)]
+    pub fn run(
+        f: extern "C" fn(*const f64, usize, *const f64, usize, *mut f64) -> i32,
+        range_fn: extern "C" fn(usize, *const f64, usize, *mut f64, *mut f64) -> i32,
+        n_levels: usize,
+        epsabs: f64,
+        epsrel: f64,
+        limit: usize,
+    ) -> Result<Self, String> {
+        let failed = Rc::new(Cell::new(false));
+        let options = QuadOptions {
+            epsabs,
+            epsrel,
+            limit,
+            points: Vec::new(),
+        };
+        let mut levels: Vec<NQuadLevel<'_>> = (0..n_levels)
+            .map(|level_idx| {
+                let failed_range = Rc::clone(&failed);
+                NQuadLevel::dependent(move |outer: &[f64]| {
+                    let mut low = f64::NAN;
+                    let mut high = f64::NAN;
+                    if range_fn(level_idx, outer.as_ptr(), outer.len(), &mut low, &mut high) != 1 {
+                        failed_range.set(true);
+                        return (f64::NAN, f64::NAN);
+                    }
+                    (low, high)
+                })
+                .options(options.clone())
+            })
+            .collect();
+
+        let failed_eval = Rc::clone(&failed);
+        let mut integrand = |x0: &[f64], outer: &[f64], out: &mut [f64]| {
+            if f(
+                x0.as_ptr(),
+                x0.len(),
+                outer.as_ptr(),
+                outer.len(),
+                out.as_mut_ptr(),
+            ) != 1
+            {
+                failed_eval.set(true);
+                out.fill(f64::NAN);
+            }
+        };
+
+        let result = nquad(&mut integrand, &mut levels).map_err(|error| error.to_string())?;
+        if failed.get() {
+            return Err("nquad callback failed".to_string());
+        }
+        Ok(Self { result })
+    }
+
+    #[julia]
+    pub fn value(&self) -> f64 {
+        self.result.value
+    }
+
+    #[julia]
+    pub fn abserr(&self) -> f64 {
+        self.result.abserr
+    }
+
+    #[julia]
+    pub fn neval(&self) -> usize {
+        self.result.neval
+    }
+
+    #[julia]
+    pub fn success(&self) -> bool {
+        self.result.success()
+    }
+
+    #[julia]
+    pub fn n_levels(&self) -> usize {
+        self.result.levels.len()
+    }
+
+    #[julia]
+    pub fn copy_level_stats(&self, calls: &mut [usize], nevals: &mut [usize]) {
+        for (i, rep) in self.result.levels.iter().enumerate() {
+            calls[i] = rep.calls;
+            nevals[i] = rep.neval;
         }
     }
 }
