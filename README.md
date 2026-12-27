@@ -17,6 +17,8 @@ which provides two evaluation paths for the supported functions:
 
 This package exposes both paths with the same names as `scipy.special`.
 
+The Rust facade pins tenferro-sci-rs v0.18.0 and uses tenferro-rs v0.17.0.
+
 ## Status
 
 `TenferroSci.Specials` binds the real `tsci-specials` families in both `Float64`
