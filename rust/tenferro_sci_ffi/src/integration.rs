@@ -193,6 +193,12 @@ impl NewtonCotesRule {
 // Fixed-order and adaptive quadrature (callback-driven)
 // ---------------------------------------------------------------------------
 
+// On Rust 1.96, extern "C" function pointers do not implement FnMut.
+#[allow(clippy::redundant_closure)]
+fn as_rust_callback(f: extern "C" fn(f64) -> f64) -> impl FnMut(f64) -> f64 {
+    move |x| f(x)
+}
+
 #[julia]
 pub fn integrate_fixed_quad(
     f: extern "C" fn(f64) -> f64,
@@ -200,7 +206,7 @@ pub fn integrate_fixed_quad(
     b: f64,
     n: usize,
 ) -> Result<f64, String> {
-    let mut integrand = pointwise(|x| f(x));
+    let mut integrand = pointwise(as_rust_callback(f));
     fixed_quad(&mut integrand, a, b, n).map_err(|error| error.to_string())
 }
 
@@ -227,7 +233,7 @@ impl QuadOutput {
             limit,
             points: points.to_vec(),
         };
-        let mut integrand = pointwise(|x| f(x));
+        let mut integrand = pointwise(as_rust_callback(f));
         quad(&mut integrand, a, b, &options)
             .map(|result| Self { result })
             .map_err(|error| error.to_string())
