@@ -780,13 +780,13 @@ impl CurveFitOutput {
         let options = curve_fit::Options {
             sigma,
             absolute_sigma,
-            method: curve_fit::Method::LevenbergMarquardt,
             nan_policy: if omit_nan {
                 curve_fit::NanPolicy::Omit
             } else {
                 curve_fit::NanPolicy::Raise
             },
             solver: least_squares::Options {
+                method: Some(curve_fit::Method::LevenbergMarquardt),
                 ftol,
                 xtol,
                 gtol,
